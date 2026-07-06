@@ -57,7 +57,7 @@ export const guideContent = Object.freeze({
       model: value("ESP32-S3-Touch-AMOLED-1.75 with the round display."),
       display: value("1.75-inch AMOLED · 466 × 466"),
       purchase: value("For use with a 3D-printed case, choose the version without the metal enclosure. The display supplied with the metal enclosure is glued in place and can be difficult to remove without damage.", link("Official product page", "https://www.waveshare.com/product/esp32-s3-touch-amoled-1.75.htm")),
-      case: value("Different housings are available in the smthng display housing collection. Use short M2 screws, approximately 4 mm long. Verify the length against the case before tightening.", link("Browse the case collection", "https://www.printables.com/@dubios42/collections/2861668")),
+      case: value(link("Exclusive display stand", "https://makerworld.com/de/models/3018407-housing-for-waveshare-esp32-s3-touch-amoled-1-75#profileId-3390968"), link("Browse the case collection", "https://www.printables.com/@dubios42/collections/2861668")),
       usbPower: value("Power the display with 5 V via USB-C. Use a data cable for flashing."),
       rearPinPower: value("Possible through pins on the back. Check Waveshare’s official documentation for the correct pins and voltage before connecting power."),
       battery: value("Battery-ready. Use a protected 1S / 3.7 V LiPo with an MX1.25 2-pin plug. Charging and battery status are built in."),
