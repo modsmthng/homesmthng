@@ -1,5 +1,8 @@
 const link = (label, url = null) => ({ label, url });
-const value = (text, action = null) => ({ text, action });
+const value = (text, ...actions) => {
+  const list = actions.filter(Boolean);
+  return { text, action: list[0] || null, actions: list };
+};
 
 export const guideContent = Object.freeze({
   video: {
@@ -57,7 +60,11 @@ export const guideContent = Object.freeze({
       model: value("ESP32-S3-Touch-AMOLED-1.75 with the round display."),
       display: value("1.75-inch AMOLED · 466 × 466"),
       purchase: value("For use with a 3D-printed case, choose the version without the metal enclosure. The display supplied with the metal enclosure is glued in place and can be difficult to remove without damage.", link("Official product page", "https://www.waveshare.com/product/esp32-s3-touch-amoled-1.75.htm")),
-      case: value(link("Exclusive display stand", "https://makerworld.com/de/models/3018407-housing-for-waveshare-esp32-s3-touch-amoled-1-75#profileId-3390968"), link("Browse the case collection", "https://www.printables.com/@dubios42/collections/2861668")),
+      case: value(
+        "Different housings are available in the smthng display housing collection. Use short M2 screws, approximately 4 mm long. Verify the length against the case before tightening.",
+        link("Exclusive display stand", "https://makerworld.com/de/models/3018407-housing-for-waveshare-esp32-s3-touch-amoled-1-75#profileId-3390968"),
+        link("Browse the case collection", "https://www.printables.com/@dubios42/collections/2861668"),
+      ),
       usbPower: value("Power the display with 5 V via USB-C. Use a data cable for flashing."),
       rearPinPower: value("Possible through pins on the back. Check Waveshare’s official documentation for the correct pins and voltage before connecting power."),
       battery: value("Battery-ready. Use a protected 1S / 3.7 V LiPo with an MX1.25 2-pin plug. Charging and battery status are built in."),
@@ -81,13 +88,13 @@ export const guideContent = Object.freeze({
       file: "./screenshots/display-b1-clock.png",
       title: "B1 and Clock Button",
       alt: "HOMEsmthng display showing the large B1 and Clock Button pages",
-      description: "Swipe vertically for the large B1 control and optional Clock Button page. The order and the five-second backlight behavior can be changed in the Web UI.",
+      description: "Swipe vertically for the large B1 control and optional Clock Button page. The Clock Button can display weather alongside up to three Home Assistant sensors (with an optional outer progress ring), and the page order and five-second backlight behavior can be changed in the Web UI.",
     },
     {
       file: "./screenshots/display-settings-standby.png",
       title: "Settings and standby",
       alt: "HOMEsmthng display showing settings and Clock Saver standby",
-      description: "The final display page shows connection and battery status and provides brightness control. Standby can turn the display off, dim it or show Clock Saver after inactivity.",
+      description: "The final display page shows connection and battery status and provides brightness control. Standby can turn the display off, dim it or show Clock Saver with optional weather and Home Assistant sensor readouts after inactivity.",
     },
   ],
   webScreenshots: [
@@ -113,7 +120,7 @@ export const guideContent = Object.freeze({
       file: "./screenshots/web-time-weather-battery.png",
       title: "Time, weather and battery",
       alt: "HOMEsmthng Web UI time, weather and battery sections",
-      description: "Select a timezone, choose a weather location and check available battery telemetry. Weather and time require Wi-Fi; battery details depend on the selected board.",
+      description: "Select a timezone, choose a weather location, configure up to three Home Assistant clock sensors (including an optional outer ring for 0–100% values) and check available battery telemetry. Weather, Home Assistant and time require Wi-Fi; battery details depend on the selected board.",
     },
   ],
 });

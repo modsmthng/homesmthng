@@ -20,7 +20,6 @@ constexpr int kNumSwitches = 9;
 constexpr int kNumUiSwitches = 8;
 constexpr int kNumColors = 6;
 constexpr int kNumTimezones = 9;
-constexpr int kTimezoneVisibleRows = 5;
 constexpr int kWebBrightnessScaleMax = 10;
 constexpr int kDefaultBrightnessScale = 8;
 constexpr int kDefaultStandbyBrightnessScale = 2;
@@ -52,7 +51,6 @@ extern const uint32_t kColorHexOptions[kNumColors];
 extern const char *const kColorLabels[kNumColors];
 extern const char *const kTimezoneLabels[kNumTimezones];
 extern const char *const kTimezoneRules[kNumTimezones];
-extern const char kTimezoneDropdownOptions[];
 
 struct WeatherLocation {
     float latitude;
@@ -106,8 +104,6 @@ extern lv_obj_t *tileSecond;
 extern lv_obj_t *tileMaster;
 extern lv_obj_t *tileMasterClock;
 extern lv_obj_t *tileSett;
-extern lv_obj_t *tileDisplayCare;
-extern lv_obj_t *tileCode;
 extern lv_obj_t *ui_switch_buttons[kNumUiSwitches];
 extern lv_obj_t *ui_big_button;
 extern lv_obj_t *ui_master_clock_button;
@@ -118,54 +114,8 @@ extern lv_obj_t *ui_brightness_slider;
 extern lv_obj_t *ui_battery_status_label;
 extern lv_obj_t *ui_wifi_setup_msg;
 extern lv_obj_t *ui_bl_toggle;
-extern lv_obj_t *ui_pixel_shift_toggle;
-extern lv_obj_t *ui_clock_button_toggle;
-extern lv_obj_t *ui_timezone_button;
-extern lv_obj_t *ui_timezone_value_label;
-extern lv_obj_t *ui_timezone_status_label;
-extern lv_obj_t *ui_timezone_modal;
-extern lv_obj_t *ui_timezone_roller;
-extern lv_obj_t *ui_timezone_done_button;
-extern lv_obj_t *ui_weather_setup_button;
-extern lv_obj_t *ui_weather_setup_value_label;
-extern lv_obj_t *ui_weather_setup_modal;
-extern lv_obj_t *ui_weather_setup_modal_text;
-extern lv_obj_t *ui_weather_setup_done_button;
 extern lv_obj_t *screensaver_overlay;
 extern lv_obj_t *screensaver_clock_layer;
-extern lv_obj_t *screensaver_clock_face;
-extern lv_obj_t *screensaver_hour_hand;
-extern lv_obj_t *screensaver_minute_hand;
-extern lv_obj_t *screensaver_second_hand;
-extern lv_obj_t *screensaver_center_dot;
-extern lv_obj_t *screensaver_weather_group;
-extern lv_obj_t *screensaver_weather_icon;
-extern lv_obj_t *screensaver_weather_temp_label;
-extern lv_obj_t *screensaver_weather_sun_core;
-extern lv_obj_t *screensaver_weather_sun_rays[8];
-extern lv_obj_t *screensaver_weather_cloud_parts[4];
-extern lv_obj_t *screensaver_weather_rain_lines[3];
-extern lv_obj_t *master_clock_face;
-extern lv_obj_t *master_hour_hand;
-extern lv_obj_t *master_minute_hand;
-extern lv_obj_t *master_second_hand;
-extern lv_obj_t *master_center_dot;
-extern lv_obj_t *master_weather_group;
-extern lv_obj_t *master_weather_icon;
-extern lv_obj_t *master_weather_temp_label;
-extern lv_obj_t *master_weather_sun_core;
-extern lv_obj_t *master_weather_sun_rays[8];
-extern lv_obj_t *master_weather_cloud_parts[4];
-extern lv_obj_t *master_weather_rain_lines[3];
-
-extern lv_point_t screensaver_hour_points[2];
-extern lv_point_t screensaver_minute_points[2];
-extern lv_point_t screensaver_second_points[2];
-extern lv_point_t screensaver_weather_sun_ray_points[8][2];
-extern lv_point_t master_hour_points[2];
-extern lv_point_t master_minute_points[2];
-extern lv_point_t master_second_points[2];
-extern lv_point_t master_weather_sun_ray_points[8][2];
 
 extern WebServer weather_config_server;
 extern WebServer provisioning_server;
@@ -215,7 +165,6 @@ extern uint32_t active_switch_color_hex;
 extern lv_color_t active_switch_color;
 
 extern uint8_t switch_button_ids[kNumUiSwitches];
-extern uint8_t color_button_ids[kNumColors];
 
 DisplayBackend &displayBackend();
 const BoardProfile &boardProfile();
@@ -259,10 +208,6 @@ class MySwitch : public Service::Switch {
 extern MySwitch *homekit_switches[kNumSwitches];
 
 // Cross-module helpers (defined outside main.cpp, used across modules)
-void openTimezoneModal();
-void closeTimezoneModal();
-void openWeatherSetupModal();
-void closeWeatherSetupModal();
 void updateScrollbarModes();
 void updateSettingsWebLinksLabel();
 void updateBatteryStatusLabel();

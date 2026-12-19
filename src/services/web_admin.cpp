@@ -8,6 +8,7 @@
 #include "settings_store.h"
 #include "homesmthng_version.h"
 #include "weather.h"
+#include "home_assistant.h"
 #include "clock_ui.h"
 
 namespace {
@@ -30,16 +31,6 @@ bool parseLongFormValue(const String &text, long &value)
 // ---------------------------------------------------------------------------
 // URL / misc helpers
 // ---------------------------------------------------------------------------
-
-String weatherConfigStationUrl()
-{
-    return adminMdnsUrl();
-}
-
-String weatherConfigApUrl()
-{
-    return setupPortalUrl();
-}
 
 String adminMdnsUrl()
 {
@@ -108,11 +99,6 @@ String homeKitSetupPayload()
     return String(qr.get(static_cast<uint32_t>(HOMEKIT_PAIRING_CODE_STR.toInt()), kHomeKitSetupId, static_cast<uint8_t>(Category::Bridges)));
 }
 
-bool isSetupAccessPointVisible()
-{
-    return provisioning_mode_active;
-}
-
 // ---------------------------------------------------------------------------
 // QR code SVG rendering
 // ---------------------------------------------------------------------------
@@ -179,21 +165,6 @@ String renderQrSvg(const String &payload)
 // Page rendering
 // ---------------------------------------------------------------------------
 
-String renderWebHomePage()
-{
-    return renderAdminPage();
-}
-
-String renderWeatherConfigPage(
-    const String &message,
-    const String &search_query,
-    const WeatherSearchResult *search_results,
-    int search_result_count,
-    const String &search_message)
-{
-    return renderAdminPage(message, false, search_query, search_results, search_result_count, search_message, false, "weather");
-}
-
 String renderAdminPage(
     const String &message,
     bool is_error,
@@ -248,6 +219,7 @@ String renderAdminPage(
     const bool open_standby = normalized_active_section == "standby";
     const bool open_time = normalized_active_section == "time";
     const bool open_weather = normalized_active_section == "weather";
+    const bool open_ha = normalized_active_section == "ha";
     const bool open_battery = normalized_active_section == "battery";
 
     String weather_status = "Set a weather location to show weather";
@@ -274,7 +246,7 @@ String renderAdminPage(
     }
 
     String page;
-    page.reserve(30000);
+    page.reserve(38000);
 
     // HEAD
     page += FPSTR(ADMIN_HEAD_OPEN);
@@ -590,6 +562,173 @@ String renderAdminPage(
     page += FPSTR(ADMIN_SECTION_WEATHER_CLEAR);
     page += FPSTR(ADMIN_SECTION_CLOSE);
 
+    // Home Assistant section
+    {
+        const HaConfig ha_cfg = getHomeAssistantConfig();
+        const HaSnapshot ha_snap = getHomeAssistantSnapshot();
+
+        page += FPSTR(ADMIN_SECTION_HA_OPEN);
+        if (open_ha) {
+            page += F(" open");
+        }
+        page += FPSTR(ADMIN_SECTION_HA_HEAD);
+
+        // Live status summary
+        page += F("<div class=\"status\" style=\"margin:12px 0 16px 0\"><strong>Status</strong><span>");
+        if (!ha_cfg.enabled) {
+            page += F("Disabled");
+        } else if (!isHomeAssistantConfigured(ha_cfg)) {
+            page += F("Enabled (needs URL, token and at least 1 entity)");
+        } else if (ha_snap.last_fetch_ok) {
+            page += F("Connected");
+            if (ha_snap.last_success_ms > 0) {
+                const unsigned long age_sec = (millis() - ha_snap.last_success_ms) / 1000UL;
+                page += F(" (updated ");
+                page += String(age_sec);
+                page += F("s ago)");
+            }
+        } else if (ha_snap.last_attempt_ms == 0) {
+            page += F("Waiting for first poll...");
+        } else {
+            page += F("<span style=\"color:var(--error-text)\">");
+            page += htmlEscape(ha_snap.last_error.length() > 0 ? ha_snap.last_error : String("Connection error"));
+            page += F("</span>");
+        }
+        page += F("</span>");
+
+        if (ha_snap.has_any_valid) {
+            page += F("<strong>Live values</strong><span class=\"mono\">");
+            bool first_val = true;
+            for (int i = 0; i < kHaSlotCount; ++i) {
+                if (!ha_snap.slots[i].configured) continue;
+                if (!first_val) page += F(" &middot; ");
+                first_val = false;
+                page += F("S");
+                page += String(i + 1);
+                page += F(": ");
+                page += htmlEscape(ha_snap.slots[i].valid ? ha_snap.slots[i].display_text : String("--"));
+            }
+            page += F("</span>");
+        }
+        page += F("</div>");
+
+        // Configuration form
+        page += F("<form method=\"POST\" action=\"/ha/save#ha-section\">");
+        page += F("<input type=\"hidden\" name=\"section\" value=\"ha\">");
+
+        page += F("<div class=\"toggle-item\"><label class=\"checkbox-label\"><input type=\"checkbox\" name=\"ha_enabled\"");
+        if (ha_cfg.enabled) page += F(" checked");
+        page += F(">Enable Home Assistant on clock views</label></div>");
+
+        page += F("<div class=\"row\"><div><label class=\"checkbox-label\"><input type=\"checkbox\" name=\"ha_show_btn\"");
+        if (ha_cfg.show_on_clock_button) page += F(" checked");
+        page += F(">Show on Clock Button screen</label></div><div><label class=\"checkbox-label\"><input type=\"checkbox\" name=\"ha_show_sv\"");
+        if (ha_cfg.show_on_clock_saver) page += F(" checked");
+        page += F(">Show on standby Clock Saver</label></div></div>");
+
+        page += F("<label for=\"ha_url\">Home Assistant URL</label>");
+        page += F("<input id=\"ha_url\" name=\"ha_url\" value=\"");
+        page += htmlEscape(ha_cfg.base_url);
+        page += F("\" placeholder=\"http://homeassistant.local:8123\">");
+
+        page += F("<div class=\"row\"><div><label for=\"ha_token\">Long-Lived Access Token</label>");
+        page += F("<input id=\"ha_token\" name=\"ha_token\" type=\"password\" autocomplete=\"off\" placeholder=\"");
+        if (ha_cfg.token.length() > 0) {
+            page += F("Saved (leave blank to keep)");
+        } else {
+            page += F("Paste HA Long-Lived Access Token");
+        }
+        page += F("\"></div><div><label for=\"ha_interval\">Refresh interval (seconds)</label>");
+        page += F("<input id=\"ha_interval\" name=\"ha_interval\" type=\"number\" min=\"5\" max=\"3600\" value=\"");
+        page += String(ha_cfg.poll_interval_sec);
+        page += F("\"></div></div>");
+
+        static const char *const kSlotTitles[kHaSlotCount] = {
+            "Slot 1 — Top left (e.g. Solar / PV power)",
+            "Slot 2 — Top right (e.g. House / Grid feed-in)",
+            "Slot 3 — Bottom &amp; outer ring (e.g. Battery SOC %)",
+        };
+        static const char *const kSlotPlaceholders[kHaSlotCount] = {
+            "sensor.jackery_..._pv_power",
+            "sensor.jackery_..._grid_output_power",
+            "sensor.jackery_..._average_soc",
+        };
+        static const HaIconKind kIconOptions[] = {
+            HaIconKind::Sun,
+            HaIconKind::Bolt,
+            HaIconKind::Home,
+            HaIconKind::Battery,
+            HaIconKind::ArrowOut,
+            HaIconKind::Power,
+            HaIconKind::None,
+        };
+
+        for (int i = 0; i < kHaSlotCount; ++i) {
+            const String idx = String(i);
+            page += F("<div class=\"ha-slot\"><p class=\"ha-slot-title\">");
+            page += kSlotTitles[i];
+            page += F("</p>");
+
+            page += F("<label for=\"ha_e");
+            page += idx;
+            page += F("\">Entity ID</label><input id=\"ha_e");
+            page += idx;
+            page += F("\" name=\"ha_e");
+            page += idx;
+            page += F("\" class=\"mono\" value=\"");
+            page += htmlEscape(ha_cfg.slots[i].entity_id);
+            page += F("\" placeholder=\"");
+            page += kSlotPlaceholders[i];
+            page += F("\">");
+
+            page += F("<div class=\"row\"><div><label for=\"ha_i");
+            page += idx;
+            page += F("\">Icon</label><select id=\"ha_i");
+            page += idx;
+            page += F("\" name=\"ha_i");
+            page += idx;
+            page += F("\">");
+            for (HaIconKind opt : kIconOptions) {
+                page += F("<option value=\"");
+                page += haIconKey(opt);
+                page += F("\"");
+                if (ha_cfg.slots[i].icon == opt) {
+                    page += F(" selected");
+                }
+                page += F(">");
+                page += haIconLabel(opt);
+                page += F("</option>");
+            }
+            page += F("</select></div><div><label for=\"ha_u");
+            page += idx;
+            page += F("\">Unit override (optional)</label><input id=\"ha_u");
+            page += idx;
+            page += F("\" name=\"ha_u");
+            page += idx;
+            page += F("\" maxlength=\"8\" value=\"");
+            page += htmlEscape(ha_cfg.slots[i].unit_override);
+            page += F("\" placeholder=\"auto (from HA)\"></div></div>");
+
+            if (i == 2) {
+                page += F("<div class=\"toggle-item\" style=\"margin-bottom:0\"><label class=\"checkbox-label\"><input type=\"checkbox\" name=\"ha_ring\"");
+                if (ha_cfg.slot3_as_ring) page += F(" checked");
+                page += F(">Show Slot 3 as outer progress ring (0&ndash;100%)</label></div>");
+            }
+            page += F("</div>");
+        }
+
+        page += F("<div class=\"actions\">");
+        page += F("<button class=\"primary\" type=\"submit\">Save Home Assistant settings</button>");
+        page += F("<button class=\"secondary\" type=\"submit\" name=\"test_after_save\" value=\"1\">Save &amp; test connection</button>");
+        page += F("</div></form>");
+
+        page += F("<form method=\"POST\" action=\"/ha/reset#ha-section\" class=\"actions\">");
+        page += F("<input type=\"hidden\" name=\"section\" value=\"ha\">");
+        page += F("<button class=\"danger\" type=\"submit\">Clear Home Assistant config</button>");
+        page += F("</form>");
+        page += FPSTR(ADMIN_SECTION_CLOSE);
+    }
+
     // Battery section
     page += FPSTR(ADMIN_SECTION_OPEN);
     if (open_battery) {
@@ -777,6 +916,74 @@ void handleWeatherConfigReset()
     applyWeatherEnabledSetting(false, false);
     saveSettingsToNVS();
     redirectToWeatherSection();
+}
+
+void handleHomeAssistantSave()
+{
+    const HaConfig existing = getHomeAssistantConfig();
+    HaConfig next = existing;
+
+    next.enabled = weather_config_server.hasArg("ha_enabled");
+    next.show_on_clock_button = weather_config_server.hasArg("ha_show_btn");
+    next.show_on_clock_saver = weather_config_server.hasArg("ha_show_sv");
+    next.slot3_as_ring = weather_config_server.hasArg("ha_ring");
+    next.base_url = normalizeHaBaseUrl(weather_config_server.arg("ha_url"));
+
+    String posted_token = weather_config_server.arg("ha_token");
+    posted_token.trim();
+    if (posted_token.length() > 0) {
+        next.token = posted_token;
+    }
+
+    long interval_val = existing.poll_interval_sec;
+    const String interval_arg = weather_config_server.arg("ha_interval");
+    if (!parseLongFormValue(interval_arg, interval_val)
+        || interval_val < kHaMinPollIntervalSec
+        || interval_val > kHaMaxPollIntervalSec) {
+        weather_config_server.send(
+            400,
+            "text/html; charset=utf-8",
+            renderAdminPage("Refresh interval must be between 5 and 3600 seconds.", true, "", nullptr, 0, "", false, "ha"));
+        return;
+    }
+    next.poll_interval_sec = static_cast<uint16_t>(interval_val);
+
+    for (int i = 0; i < kHaSlotCount; ++i) {
+        const String idx = String(i);
+        next.slots[i].entity_id = sanitizeHaEntityId(weather_config_server.arg("ha_e" + idx));
+        next.slots[i].icon = parseHaIconKind(weather_config_server.arg("ha_i" + idx), existing.slots[i].icon);
+        next.slots[i].unit_override = weather_config_server.arg("ha_u" + idx);
+        next.slots[i].unit_override.trim();
+    }
+
+    setHomeAssistantConfig(next, true);
+    refreshAllClockFaces(true);
+
+    if (weather_config_server.hasArg("test_after_save")) {
+        String test_msg;
+        const bool ok = testHomeAssistantNow(test_msg);
+        refreshAllClockFaces(true);
+        weather_config_server.send(
+            ok ? 200 : 400,
+            "text/html; charset=utf-8",
+            renderAdminPage(test_msg, !ok, "", nullptr, 0, "", false, "ha"));
+        return;
+    }
+
+    weather_config_server.send(
+        200,
+        "text/html; charset=utf-8",
+        renderAdminPage("Home Assistant settings saved.", false, "", nullptr, 0, "", false, "ha"));
+}
+
+void handleHomeAssistantReset()
+{
+    resetHomeAssistantSettings(true);
+    refreshAllClockFaces(true);
+    weather_config_server.send(
+        200,
+        "text/html; charset=utf-8",
+        renderAdminPage("Home Assistant configuration cleared.", false, "", nullptr, 0, "", false, "ha"));
 }
 
 void handleDisplaySettingsSave()
@@ -986,6 +1193,8 @@ void startWeatherConfigServer()
     weather_config_server.on("/weather/search", HTTP_GET, handleWeatherConfigSearch);
     weather_config_server.on("/weather/save", HTTP_POST, handleWeatherConfigSave);
     weather_config_server.on("/weather/reset", HTTP_POST, handleWeatherConfigReset);
+    weather_config_server.on("/ha/save", HTTP_POST, handleHomeAssistantSave);
+    weather_config_server.on("/ha/reset", HTTP_POST, handleHomeAssistantReset);
     weather_config_server.on("/settings/display", HTTP_POST, handleDisplaySettingsSave);
     weather_config_server.on("/settings/standby", HTTP_POST, handleStandbySettingsSave);
     weather_config_server.on("/settings/time", HTTP_POST, handleTimezoneSave);

@@ -60,12 +60,6 @@ void updateScrollbarModes()
     if (tileSett) {
         hideScrollbarVisuals(tileSett);
     }
-    if (tileDisplayCare) {
-        hideScrollbarVisuals(tileDisplayCare);
-    }
-    if (tileCode) {
-        hideScrollbarVisuals(tileCode);
-    }
 }
 
 void updateSettingsWebLinksLabel()
@@ -179,25 +173,6 @@ static void brightness_slider_event_cb(lv_event_t *e)
     applyBrightnessSetting(static_cast<int>(lv_slider_get_value(lv_event_get_target(e))), true);
 }
 
-static void color_button_event_handler(lv_event_t *e)
-{
-    if (lv_event_get_code(e) != LV_EVENT_CLICKED) {
-        return;
-    }
-
-    auto *id_ptr = static_cast<uint8_t *>(lv_event_get_user_data(e));
-    if (!id_ptr) {
-        return;
-    }
-
-    const uint8_t id = *id_ptr;
-    const uint32_t new_color_hex = kColorHexOptions[id];
-
-    applyNewColor(lv_color_hex(new_color_hex));
-    active_switch_color_hex = new_color_hex;
-    saveSettingsToNVS();
-}
-
 static void screen2_backlight_toggle_event_handler(lv_event_t *e)
 {
     if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED) {
@@ -206,70 +181,6 @@ static void screen2_backlight_toggle_event_handler(lv_event_t *e)
 
     const bool auto_off_enabled = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
     applyScreen2BacklightSetting(!auto_off_enabled, true);
-}
-
-static void oled_pixel_shift_toggle_event_handler(lv_event_t *e)
-{
-    if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED) {
-        return;
-    }
-
-    applyPixelShiftSetting(lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED), true);
-}
-
-static void clock_button_toggle_event_handler(lv_event_t *e)
-{
-    if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED) {
-        return;
-    }
-
-    applyClockButtonSetting(lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED), true);
-}
-
-static void timezone_button_event_handler(lv_event_t *e)
-{
-    if (lv_event_get_code(e) != LV_EVENT_CLICKED) {
-        return;
-    }
-
-    openTimezoneModal();
-}
-
-static void timezone_roller_event_handler(lv_event_t *e)
-{
-    if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED) {
-        return;
-    }
-
-    applyTimezoneSettingIndex(static_cast<int>(lv_roller_get_selected(lv_event_get_target(e))), false);
-}
-
-static void timezone_done_event_handler(lv_event_t *e)
-{
-    if (lv_event_get_code(e) != LV_EVENT_CLICKED) {
-        return;
-    }
-
-    saveSettingsToNVS();
-    closeTimezoneModal();
-}
-
-static void weather_setup_button_event_handler(lv_event_t *e)
-{
-    if (lv_event_get_code(e) != LV_EVENT_CLICKED) {
-        return;
-    }
-
-    openWeatherSetupModal();
-}
-
-static void weather_setup_done_event_handler(lv_event_t *e)
-{
-    if (lv_event_get_code(e) != LV_EVENT_CLICKED) {
-        return;
-    }
-
-    closeWeatherSetupModal();
 }
 
 static void tileview_event_handler(lv_event_t *e)
@@ -310,8 +221,6 @@ void setupUI()
     const lv_coord_t root_y = metrics.canvas_y;
     const lv_coord_t safe_crop = static_cast<lv_coord_t>(pixelShiftSafeCropInset());
     const lv_coord_t viewport_size = full_size - (safe_crop * 2);
-    const lv_coord_t compact_width = full_size - scaleUi(72);
-    const lv_coord_t compact_row_height = scaleUi(62);
 
     lv_obj_t *scr = lv_scr_act();
     lv_obj_set_size(scr, metrics.display_width, metrics.display_height);
@@ -377,9 +286,6 @@ void setupUI()
     for (int i = 0; i < kNumUiSwitches; ++i) {
         switch_button_ids[i] = static_cast<uint8_t>(i);
     }
-    for (int i = 0; i < kNumColors; ++i) {
-        color_button_ids[i] = static_cast<uint8_t>(i);
-    }
 
     for (int i = 0; i < 4; ++i) {
         const float rad = static_cast<float>(PI) * angles[i] / 180.0f;
@@ -443,133 +349,8 @@ void setupUI()
     lv_obj_clear_flag(ui_master_clock_button, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
     lv_obj_add_event_cb(ui_master_clock_button, big_switch_event_handler, LV_EVENT_CLICKED, nullptr);
 
-    master_clock_face = lv_obj_create(ui_master_clock_button);
     const lv_coord_t master_face_size = full_size - scaleUi(8);
-    lv_obj_set_size(master_clock_face, master_face_size, master_face_size);
-    lv_obj_center(master_clock_face);
-    lv_obj_set_style_radius(master_clock_face, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(master_clock_face, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(master_clock_face, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(master_clock_face, 0, 0);
-    lv_obj_set_style_pad_all(master_clock_face, 0, 0);
-    hideScrollbarVisuals(master_clock_face);
-    disableDecorationInteraction(master_clock_face);
-
-    master_hour_hand = lv_line_create(master_clock_face);
-    lv_obj_set_size(master_hour_hand, master_face_size, master_face_size);
-    lv_obj_set_pos(master_hour_hand, 0, 0);
-    lv_obj_set_style_line_width(master_hour_hand, scaleUi(6), 0);
-    lv_obj_set_style_line_rounded(master_hour_hand, true, 0);
-    disableDecorationInteraction(master_hour_hand);
-
-    master_minute_hand = lv_line_create(master_clock_face);
-    lv_obj_set_size(master_minute_hand, master_face_size, master_face_size);
-    lv_obj_set_pos(master_minute_hand, 0, 0);
-    lv_obj_set_style_line_width(master_minute_hand, scaleUi(4), 0);
-    lv_obj_set_style_line_rounded(master_minute_hand, true, 0);
-    disableDecorationInteraction(master_minute_hand);
-
-    master_second_hand = lv_line_create(master_clock_face);
-    lv_obj_set_size(master_second_hand, master_face_size, master_face_size);
-    lv_obj_set_pos(master_second_hand, 0, 0);
-    lv_obj_set_style_line_width(master_second_hand, scaleUi(2), 0);
-    lv_obj_set_style_line_rounded(master_second_hand, true, 0);
-    disableDecorationInteraction(master_second_hand);
-
-    master_center_dot = lv_obj_create(master_clock_face);
-    lv_obj_remove_style_all(master_center_dot);
-    lv_obj_set_size(master_center_dot, scaleUi(10), scaleUi(10));
-    lv_obj_center(master_center_dot);
-    lv_obj_set_style_radius(master_center_dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(master_center_dot, LV_OPA_90, 0);
-    disableDecorationInteraction(master_center_dot);
-
-    master_weather_group = lv_obj_create(master_clock_face);
-    lv_obj_remove_style_all(master_weather_group);
-    lv_obj_set_size(master_weather_group, scaleUi(156), scaleUi(58));
-    lv_obj_set_style_bg_opa(master_weather_group, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_layout(master_weather_group, LV_LAYOUT_FLEX, 0);
-    lv_obj_set_flex_flow(master_weather_group, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(master_weather_group, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_all(master_weather_group, 0, 0);
-    lv_obj_set_style_pad_gap(master_weather_group, scaleUi(10), 0);
-    lv_obj_add_flag(master_weather_group, LV_OBJ_FLAG_HIDDEN);
-    hideScrollbarVisuals(master_weather_group);
-    disableDecorationInteraction(master_weather_group);
-
-    master_weather_icon = lv_obj_create(master_weather_group);
-    lv_obj_remove_style_all(master_weather_icon);
-    lv_obj_set_size(master_weather_icon, scaleUi(42), scaleUi(42));
-    lv_obj_set_style_bg_opa(master_weather_icon, LV_OPA_TRANSP, 0);
-    disableDecorationInteraction(master_weather_icon);
-
-    master_weather_sun_core = lv_obj_create(master_weather_icon);
-    lv_obj_remove_style_all(master_weather_sun_core);
-    lv_obj_set_size(master_weather_sun_core, scaleUi(18), scaleUi(18));
-    lv_obj_align(master_weather_sun_core, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_style_radius(master_weather_sun_core, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(master_weather_sun_core, LV_OPA_COVER, 0);
-    disableDecorationInteraction(master_weather_sun_core);
-
-    const lv_coord_t master_sun_center = scaleUi(21);
-    const float master_sun_inner_radius = static_cast<float>(scaleUi(12));
-    const float master_sun_outer_radius = static_cast<float>(scaleUi(18));
-    for (int i = 0; i < 8; ++i) {
-        const float angle_deg = -90.0f + static_cast<float>(i * 45);
-        const float angle_rad = angle_deg * static_cast<float>(PI) / 180.0f;
-        const float cos_value = cosf(angle_rad);
-        const float sin_value = sinf(angle_rad);
-
-        master_weather_sun_ray_points[i][0] = {
-            static_cast<lv_coord_t>(lroundf(static_cast<float>(master_sun_center) + (cos_value * master_sun_inner_radius))),
-            static_cast<lv_coord_t>(lroundf(static_cast<float>(master_sun_center) + (sin_value * master_sun_inner_radius)))};
-        master_weather_sun_ray_points[i][1] = {
-            static_cast<lv_coord_t>(lroundf(static_cast<float>(master_sun_center) + (cos_value * master_sun_outer_radius))),
-            static_cast<lv_coord_t>(lroundf(static_cast<float>(master_sun_center) + (sin_value * master_sun_outer_radius)))};
-        master_weather_sun_rays[i] = lv_line_create(master_weather_icon);
-        lv_line_set_points(master_weather_sun_rays[i], master_weather_sun_ray_points[i], 2);
-        lv_obj_set_style_line_width(master_weather_sun_rays[i], scaleUi(2), 0);
-        lv_obj_set_style_line_rounded(master_weather_sun_rays[i], true, 0);
-        lv_obj_set_style_line_opa(master_weather_sun_rays[i], LV_OPA_COVER, 0);
-        hideScrollbarVisuals(master_weather_sun_rays[i]);
-        disableDecorationInteraction(master_weather_sun_rays[i]);
-    }
-
-    const lv_coord_t master_cloud_rects[4][4] = {
-        {scaleUi(3), scaleUi(14), scaleUi(15), scaleUi(15)},
-        {scaleUi(13), scaleUi(8), scaleUi(18), scaleUi(18)},
-        {scaleUi(26), scaleUi(14), scaleUi(13), scaleUi(13)},
-        {scaleUi(8), scaleUi(21), scaleUi(28), scaleUi(11)},
-    };
-    for (int i = 0; i < 4; ++i) {
-        master_weather_cloud_parts[i] = lv_obj_create(master_weather_icon);
-        lv_obj_remove_style_all(master_weather_cloud_parts[i]);
-        lv_obj_set_size(master_weather_cloud_parts[i], master_cloud_rects[i][2], master_cloud_rects[i][3]);
-        lv_obj_set_pos(master_weather_cloud_parts[i], master_cloud_rects[i][0], master_cloud_rects[i][1]);
-        lv_obj_set_style_radius(master_weather_cloud_parts[i], (i == 3) ? scaleUi(6) : LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_opa(master_weather_cloud_parts[i], LV_OPA_COVER, 0);
-        disableDecorationInteraction(master_weather_cloud_parts[i]);
-    }
-
-    const lv_coord_t master_rain_rects[3][4] = {
-        {scaleUi(11), scaleUi(31), scaleUi(2), scaleUi(8)},
-        {scaleUi(20), scaleUi(33), scaleUi(2), scaleUi(8)},
-        {scaleUi(29), scaleUi(31), scaleUi(2), scaleUi(8)},
-    };
-    for (int i = 0; i < 3; ++i) {
-        master_weather_rain_lines[i] = lv_obj_create(master_weather_icon);
-        lv_obj_remove_style_all(master_weather_rain_lines[i]);
-        lv_obj_set_size(master_weather_rain_lines[i], master_rain_rects[i][2], master_rain_rects[i][3]);
-        lv_obj_set_pos(master_weather_rain_lines[i], master_rain_rects[i][0], master_rain_rects[i][1]);
-        lv_obj_set_style_radius(master_weather_rain_lines[i], LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_opa(master_weather_rain_lines[i], LV_OPA_COVER, 0);
-        disableDecorationInteraction(master_weather_rain_lines[i]);
-    }
-
-    master_weather_temp_label = lv_label_create(master_weather_group);
-    lv_label_set_text(master_weather_temp_label, "--°");
-    lv_obj_set_style_text_font(master_weather_temp_label, &lv_font_montserrat_28, 0);
-    disableDecorationInteraction(master_weather_temp_label);
+    createClockFaceUi(master_clock_ui, ui_master_clock_button, master_face_size, false, nullptr);
 
     ui_master_clock_info = lv_label_create(tileMasterClock);
     lv_label_set_text(
@@ -690,148 +471,18 @@ void setupUI()
     lv_obj_add_event_cb(screensaver_clock_layer, screensaver_overlay_event_handler, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_event_cb(screensaver_clock_layer, screensaver_overlay_event_handler, LV_EVENT_RELEASED, nullptr);
 
-    screensaver_clock_face = lv_obj_create(screensaver_clock_layer);
     const lv_coord_t screensaver_face_size = full_size - scaleUi(8);
-    lv_obj_set_size(screensaver_clock_face, screensaver_face_size, screensaver_face_size);
-    lv_obj_center(screensaver_clock_face);
-    lv_obj_set_style_radius(screensaver_clock_face, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(screensaver_clock_face, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(screensaver_clock_face, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(screensaver_clock_face, 0, 0);
-    lv_obj_set_style_pad_all(screensaver_clock_face, 0, 0);
-    lv_obj_set_style_anim_time(screensaver_clock_face, 0, LV_PART_SCROLLBAR);
-    hideScrollbarVisuals(screensaver_clock_face);
-    lv_obj_add_flag(screensaver_clock_face, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_clear_flag(screensaver_clock_face, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_event_cb(screensaver_clock_face, screensaver_overlay_event_handler, LV_EVENT_CLICKED, nullptr);
-    lv_obj_add_event_cb(screensaver_clock_face, screensaver_overlay_event_handler, LV_EVENT_RELEASED, nullptr);
-
-    screensaver_hour_hand = lv_line_create(screensaver_clock_face);
-    lv_obj_set_size(screensaver_hour_hand, screensaver_face_size, screensaver_face_size);
-    lv_obj_set_pos(screensaver_hour_hand, 0, 0);
-    lv_obj_set_style_line_width(screensaver_hour_hand, scaleUi(6), 0);
-    lv_obj_set_style_line_color(screensaver_hour_hand, lv_color_make(230, 230, 230), 0);
-    lv_obj_set_style_line_opa(screensaver_hour_hand, LV_OPA_90, 0);
-    lv_obj_set_style_line_rounded(screensaver_hour_hand, true, 0);
-
-    screensaver_minute_hand = lv_line_create(screensaver_clock_face);
-    lv_obj_set_size(screensaver_minute_hand, screensaver_face_size, screensaver_face_size);
-    lv_obj_set_pos(screensaver_minute_hand, 0, 0);
-    lv_obj_set_style_line_width(screensaver_minute_hand, scaleUi(4), 0);
-    lv_obj_set_style_line_color(screensaver_minute_hand, lv_color_make(180, 180, 180), 0);
-    lv_obj_set_style_line_opa(screensaver_minute_hand, LV_OPA_80, 0);
-    lv_obj_set_style_line_rounded(screensaver_minute_hand, true, 0);
-
-    screensaver_second_hand = lv_line_create(screensaver_clock_face);
-    lv_obj_set_size(screensaver_second_hand, screensaver_face_size, screensaver_face_size);
-    lv_obj_set_pos(screensaver_second_hand, 0, 0);
-    lv_obj_set_style_line_width(screensaver_second_hand, scaleUi(2), 0);
-    lv_obj_set_style_line_color(screensaver_second_hand, lv_color_make(120, 120, 120), 0);
-    lv_obj_set_style_line_opa(screensaver_second_hand, LV_OPA_70, 0);
-    lv_obj_set_style_line_rounded(screensaver_second_hand, true, 0);
-
-    screensaver_center_dot = lv_obj_create(screensaver_clock_face);
-    lv_obj_remove_style_all(screensaver_center_dot);
-    lv_obj_set_size(screensaver_center_dot, scaleUi(10), scaleUi(10));
-    lv_obj_center(screensaver_center_dot);
-    lv_obj_set_style_radius(screensaver_center_dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(screensaver_center_dot, LV_OPA_90, 0);
-
-    screensaver_weather_group = lv_obj_create(screensaver_clock_face);
-    lv_obj_remove_style_all(screensaver_weather_group);
-    lv_obj_set_size(screensaver_weather_group, scaleUi(156), scaleUi(58));
-    lv_obj_set_style_bg_opa(screensaver_weather_group, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_layout(screensaver_weather_group, LV_LAYOUT_FLEX, 0);
-    lv_obj_set_flex_flow(screensaver_weather_group, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(
-        screensaver_weather_group,
-        LV_FLEX_ALIGN_CENTER,
-        LV_FLEX_ALIGN_CENTER,
-        LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_all(screensaver_weather_group, 0, 0);
-    lv_obj_set_style_pad_gap(screensaver_weather_group, scaleUi(10), 0);
-    lv_obj_clear_flag(screensaver_weather_group, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(screensaver_weather_group, LV_OBJ_FLAG_HIDDEN);
-    hideScrollbarVisuals(screensaver_weather_group);
-
-    screensaver_weather_icon = lv_obj_create(screensaver_weather_group);
-    lv_obj_remove_style_all(screensaver_weather_icon);
-    lv_obj_set_size(screensaver_weather_icon, scaleUi(42), scaleUi(42));
-    lv_obj_set_style_bg_opa(screensaver_weather_icon, LV_OPA_TRANSP, 0);
-    lv_obj_clear_flag(screensaver_weather_icon, LV_OBJ_FLAG_SCROLLABLE);
-
-    screensaver_weather_sun_core = lv_obj_create(screensaver_weather_icon);
-    lv_obj_remove_style_all(screensaver_weather_sun_core);
-    lv_obj_set_size(screensaver_weather_sun_core, scaleUi(18), scaleUi(18));
-    lv_obj_align(screensaver_weather_sun_core, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_style_radius(screensaver_weather_sun_core, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(screensaver_weather_sun_core, LV_OPA_COVER, 0);
-
-    const lv_coord_t sun_center = scaleUi(21);
-    const float sun_inner_radius = static_cast<float>(scaleUi(12));
-    const float sun_outer_radius = static_cast<float>(scaleUi(18));
-    for (int i = 0; i < 8; ++i) {
-        const float angle_deg = -90.0f + static_cast<float>(i * 45);
-        const float angle_rad = angle_deg * static_cast<float>(PI) / 180.0f;
-        const float cos_value = cosf(angle_rad);
-        const float sin_value = sinf(angle_rad);
-
-        screensaver_weather_sun_ray_points[i][0] = {
-            static_cast<lv_coord_t>(lroundf(static_cast<float>(sun_center) + (cos_value * sun_inner_radius))),
-            static_cast<lv_coord_t>(lroundf(static_cast<float>(sun_center) + (sin_value * sun_inner_radius)))};
-        screensaver_weather_sun_ray_points[i][1] = {
-            static_cast<lv_coord_t>(lroundf(static_cast<float>(sun_center) + (cos_value * sun_outer_radius))),
-            static_cast<lv_coord_t>(lroundf(static_cast<float>(sun_center) + (sin_value * sun_outer_radius)))};
-        screensaver_weather_sun_rays[i] = lv_line_create(screensaver_weather_icon);
-        lv_line_set_points(screensaver_weather_sun_rays[i], screensaver_weather_sun_ray_points[i], 2);
-        lv_obj_set_style_line_width(screensaver_weather_sun_rays[i], scaleUi(2), 0);
-        lv_obj_set_style_line_rounded(screensaver_weather_sun_rays[i], true, 0);
-        lv_obj_set_style_line_opa(screensaver_weather_sun_rays[i], LV_OPA_COVER, 0);
-        lv_obj_clear_flag(screensaver_weather_sun_rays[i], LV_OBJ_FLAG_SCROLLABLE);
-        hideScrollbarVisuals(screensaver_weather_sun_rays[i]);
-    }
-
-    const lv_coord_t cloud_rects[4][4] = {
-        {scaleUi(3), scaleUi(14), scaleUi(15), scaleUi(15)},
-        {scaleUi(13), scaleUi(8), scaleUi(18), scaleUi(18)},
-        {scaleUi(26), scaleUi(14), scaleUi(13), scaleUi(13)},
-        {scaleUi(8), scaleUi(21), scaleUi(28), scaleUi(11)},
-    };
-    for (int i = 0; i < 4; ++i) {
-        screensaver_weather_cloud_parts[i] = lv_obj_create(screensaver_weather_icon);
-        lv_obj_remove_style_all(screensaver_weather_cloud_parts[i]);
-        lv_obj_set_size(screensaver_weather_cloud_parts[i], cloud_rects[i][2], cloud_rects[i][3]);
-        lv_obj_set_pos(screensaver_weather_cloud_parts[i], cloud_rects[i][0], cloud_rects[i][1]);
-        lv_obj_set_style_radius(
-            screensaver_weather_cloud_parts[i],
-            (i == 3) ? scaleUi(6) : LV_RADIUS_CIRCLE,
-            0);
-        lv_obj_set_style_bg_opa(screensaver_weather_cloud_parts[i], LV_OPA_COVER, 0);
-    }
-
-    const lv_coord_t rain_rects[3][4] = {
-        {scaleUi(11), scaleUi(31), scaleUi(2), scaleUi(8)},
-        {scaleUi(20), scaleUi(33), scaleUi(2), scaleUi(8)},
-        {scaleUi(29), scaleUi(31), scaleUi(2), scaleUi(8)},
-    };
-    for (int i = 0; i < 3; ++i) {
-        screensaver_weather_rain_lines[i] = lv_obj_create(screensaver_weather_icon);
-        lv_obj_remove_style_all(screensaver_weather_rain_lines[i]);
-        lv_obj_set_size(screensaver_weather_rain_lines[i], rain_rects[i][2], rain_rects[i][3]);
-        lv_obj_set_pos(screensaver_weather_rain_lines[i], rain_rects[i][0], rain_rects[i][1]);
-        lv_obj_set_style_radius(screensaver_weather_rain_lines[i], LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_opa(screensaver_weather_rain_lines[i], LV_OPA_COVER, 0);
-    }
-
-    screensaver_weather_temp_label = lv_label_create(screensaver_weather_group);
-    lv_label_set_text(screensaver_weather_temp_label, "--°");
-    lv_obj_set_style_text_font(screensaver_weather_temp_label, &lv_font_montserrat_28, 0);
-    lv_obj_set_style_text_color(screensaver_weather_temp_label, lv_color_white(), 0);
+    createClockFaceUi(
+        screensaver_clock_ui,
+        screensaver_clock_layer,
+        screensaver_face_size,
+        true,
+        screensaver_overlay_event_handler);
 
     applyClockAccentColor(active_switch_color);
     updateMasterClockAppearance();
-    setScreensaverWeatherGlyph(weather_glyph);
-    setMasterClockWeatherGlyph(weather_glyph);
+    setClockFaceWeatherGlyph(screensaver_clock_ui, weather_glyph);
+    setClockFaceWeatherGlyph(master_clock_ui, weather_glyph);
     updateWeatherMonogram();
     updateScreensaverClock(true);
     updateMasterClockMode();

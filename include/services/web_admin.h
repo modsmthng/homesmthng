@@ -15,7 +15,6 @@ String renderAdminPage(
     bool search_is_error = false,
     const String &active_section = "");
 String renderProvisioningPage(const String &message = "", bool is_error = false);
-String renderWebHomePage();
 String renderQrSvg(const String &payload);
 
 // Web handlers
@@ -24,6 +23,8 @@ void handleWeatherConfigRoot();
 void handleWeatherConfigSearch();
 void handleWeatherConfigSave();
 void handleWeatherConfigReset();
+void handleHomeAssistantSave();
+void handleHomeAssistantReset();
 void redirectToWeatherSection();
 void handleDisplaySettingsSave();
 void handleStandbySettingsSave();
@@ -52,8 +53,5 @@ String setupAccessPointSsid();
 String defaultAdminSection(const String &requested_section);
 String formattedPairingCode();
 String homeKitSetupPayload();
-String weatherConfigStationUrl();
-String weatherConfigApUrl();
 bool isPairingOnboardingActive();
-bool isSetupAccessPointVisible();
 void logWeatherConfigUrls();

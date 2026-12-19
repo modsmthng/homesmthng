@@ -213,7 +213,7 @@ class AmoledDisplayBackend final : public DisplayBackend {
     }
 
   private:
-    static void onTouchInterrupt()
+    static void IRAM_ATTR onTouchInterrupt()
     {
         if (g_active_amoled_backend) {
             g_active_amoled_backend->touch_irq_ = true;

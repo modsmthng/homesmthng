@@ -18,8 +18,6 @@ void deferWeatherRefresh(uint32_t delay_ms);
 WeatherGlyph glyphForWeatherCode(int code, bool is_day);
 const char *weatherGlyphLabel(WeatherGlyph glyph);
 String weatherSearchDisplayName(const WeatherSearchResult &result);
-void setScreensaverWeatherGlyph(WeatherGlyph glyph);
-void setMasterClockWeatherGlyph(WeatherGlyph glyph);
 void updateWeatherMonogram();
 
 WeatherLocation selectedWeatherLocation();

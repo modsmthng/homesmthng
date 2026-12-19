@@ -84,6 +84,9 @@ input[type="color"]::-moz-color-swatch{border:1px solid var(--border-strong);bor
 .hidden-form{display:none;}
 .weather-location-hint{display:none;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--error);color:var(--error-text);font-size:14px;line-height:1.4;}
 .weather-location-hint.show{display:block;}
+.ha-slot{margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);}
+.ha-slot-title{margin:0 0 6px 0;font-size:15px;font-weight:700;color:var(--text);}
+.ha-slot label{margin-top:10px;font-size:14px;}
 .brand-footer{text-align:center;margin:34px 0 10px 0;color:var(--text);}
 .brand-footer strong{display:block;font-size:34px;line-height:1;font-weight:800;letter-spacing:-.04em;}
 .brand-footer span{display:block;margin-top:6px;font-size:13px;color:var(--subtle);letter-spacing:.02em;}
@@ -492,6 +495,14 @@ static const char ADMIN_SECTION_WEATHER_SEARCH_RESULT_CLOSE[] PROGMEM = R"html(
 
 static const char ADMIN_SECTION_WEATHER_SEARCH_RESULTS_CLOSE[] PROGMEM = R"html(
 </div>)html";
+
+// Home Assistant section
+static const char ADMIN_SECTION_HA_OPEN[] PROGMEM = R"html(
+<details id="ha-section" class="card section-card")html";
+
+static const char ADMIN_SECTION_HA_HEAD[] PROGMEM = R"html(
+><summary>Home Assistant</summary><div class="section-body">
+<p class="subtle">Display up to 3 Home Assistant sensors (e.g. solar power, house feed-in, and battery SOC as an outer ring) on both the Clock Button screen and standby Clock Saver alongside weather.</p>)html";
 
 // Battery section
 static const char ADMIN_SECTION_BATTERY[] PROGMEM = R"html(

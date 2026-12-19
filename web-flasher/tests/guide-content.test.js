@@ -102,14 +102,18 @@ test("published guide links are HTTPS and pending links remain non-clickable", (
   let pendingLinks = 0;
   for (const board of guideContent.boards) {
     for (const row of guideContent.hardwareRows) {
-      const action = board[row.key].action;
-      if (!action) {
-        continue;
-      }
-      if (action.url) {
-        assert.equal(isExternalUrl(action.url), true, `${board.id} ${row.key}`);
-      } else {
-        pendingLinks += 1;
+      const cell = board[row.key];
+      const actions = Array.isArray(cell.actions)
+        ? cell.actions
+        : cell.action
+          ? [cell.action]
+          : [];
+      for (const action of actions) {
+        if (action.url) {
+          assert.equal(isExternalUrl(action.url), true, `${board.id} ${row.key}`);
+        } else {
+          pendingLinks += 1;
+        }
       }
     }
   }

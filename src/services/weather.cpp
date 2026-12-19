@@ -5,6 +5,7 @@
 #include <HTTPClient.h>
 
 #include "app_utils.h"
+#include "clock_ui.h"
 #include "settings_store.h"
 
 WeatherLocation selectedWeatherLocation()
@@ -62,135 +63,9 @@ const char *weatherGlyphLabel(WeatherGlyph glyph)
     return "Weather";
 }
 
-void setScreensaverWeatherGlyph(WeatherGlyph glyph)
-{
-    weather_glyph = glyph;
-
-    const bool show_sun = (glyph == WeatherGlyph::Sun);
-    const bool show_cloud = (glyph == WeatherGlyph::Cloud || glyph == WeatherGlyph::Rain);
-    const bool show_rain = (glyph == WeatherGlyph::Rain);
-
-    if (screensaver_weather_sun_core) {
-        if (show_sun) {
-            lv_obj_clear_flag(screensaver_weather_sun_core, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(screensaver_weather_sun_core, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-
-    for (lv_obj_t *ray : screensaver_weather_sun_rays) {
-        if (!ray) {
-            continue;
-        }
-        if (show_sun) {
-            lv_obj_clear_flag(ray, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(ray, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-
-    for (lv_obj_t *cloud_part : screensaver_weather_cloud_parts) {
-        if (!cloud_part) {
-            continue;
-        }
-        if (show_cloud) {
-            lv_obj_clear_flag(cloud_part, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(cloud_part, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-
-    for (lv_obj_t *rain_line : screensaver_weather_rain_lines) {
-        if (!rain_line) {
-            continue;
-        }
-        if (show_rain) {
-            lv_obj_clear_flag(rain_line, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(rain_line, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-}
-
-void setMasterClockWeatherGlyph(WeatherGlyph glyph)
-{
-    const bool show_sun = (glyph == WeatherGlyph::Sun);
-    const bool show_cloud = (glyph == WeatherGlyph::Cloud || glyph == WeatherGlyph::Rain);
-    const bool show_rain = (glyph == WeatherGlyph::Rain);
-
-    if (master_weather_sun_core) {
-        if (show_sun) {
-            lv_obj_clear_flag(master_weather_sun_core, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(master_weather_sun_core, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-
-    for (lv_obj_t *ray : master_weather_sun_rays) {
-        if (!ray) {
-            continue;
-        }
-        if (show_sun) {
-            lv_obj_clear_flag(ray, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(ray, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-
-    for (lv_obj_t *cloud_part : master_weather_cloud_parts) {
-        if (!cloud_part) {
-            continue;
-        }
-        if (show_cloud) {
-            lv_obj_clear_flag(cloud_part, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(cloud_part, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-
-    for (lv_obj_t *rain_line : master_weather_rain_lines) {
-        if (!rain_line) {
-            continue;
-        }
-        if (show_rain) {
-            lv_obj_clear_flag(rain_line, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(rain_line, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-}
-
 void updateWeatherMonogram()
 {
-    if (screensaver_weather_group && screensaver_weather_temp_label) {
-        if (!shouldShowClockWeather()) {
-            lv_obj_add_flag(screensaver_weather_group, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            setScreensaverWeatherGlyph(glyphForWeatherCode(weather_code, weather_is_day));
-            lv_label_set_text_fmt(screensaver_weather_temp_label, "%d°", weather_temperature_c);
-
-            int hour = 0;
-            int minute = 0;
-            int second = 0;
-            getScreensaverClockTime(hour, minute, second);
-
-            const float hour_angle = ((hour % 12) + (minute / 60.0f)) * 30.0f - 90.0f;
-            const float hour_angle_rad = hour_angle * static_cast<float>(PI) / 180.0f;
-            const bool hour_hand_in_top_half = sinf(hour_angle_rad) < 0.0f;
-            const lv_coord_t radial_midpoint_offset = lv_obj_get_height(screensaver_clock_face) / 4;
-
-            lv_obj_clear_flag(screensaver_weather_group, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_align(
-                screensaver_weather_group,
-                LV_ALIGN_CENTER,
-                0,
-                hour_hand_in_top_half ? radial_midpoint_offset : -radial_midpoint_offset);
-        }
-    }
-
-    if (isMasterClockTileActive()) {
-        updateMasterClock(true);
-    }
+    refreshAllClockFaces(true);
 }
 
 bool fetchCurrentWeather()
@@ -211,6 +86,7 @@ bool fetchCurrentWeather()
 
     HTTPClient http;
     http.setTimeout(4000);
+    http.setReuse(false);
     if (!http.begin(client, url)) {
         return false;
     }
@@ -422,6 +298,7 @@ bool fetchWeatherSearchResults(
 
     HTTPClient http;
     http.setTimeout(5000);
+    http.setReuse(false);
     if (!http.begin(client, url)) {
         error_message = "Unable to start the city search request.";
         return false;

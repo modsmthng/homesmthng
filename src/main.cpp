@@ -25,6 +25,7 @@
 #include "display_backend.h"
 #include "settings_store.h"
 #include "weather.h"
+#include "home_assistant.h"
 #include "clock_ui.h"
 #include "web_admin.h"
 #include "ui_setup.h"
@@ -33,10 +34,6 @@
 static void updateWifiSetupMessage();
 static void homeSpanStatusCallback(HS_STATUS status);
 static void ensureTimeIsConfigured();
-static void updateTimezoneButtonLabel();
-static void updateTimezoneStatusLabel();
-static void updateWeatherSetupButtonLabel();
-static void updateWeatherSetupModalContent();
 
 MySwitch *homekit_switches[kNumSwitches] = {};
 
@@ -60,26 +57,6 @@ bool isMasterClockTileActive()
     return tileview && tileMasterClock && lv_tileview_get_tile_act(tileview) == tileMasterClock;
 }
 
-void updateTimezoneButtonLabel()
-{
-    if (!ui_timezone_value_label) {
-        return;
-    }
-
-    lv_label_set_text_fmt(ui_timezone_value_label, "%s  " LV_SYMBOL_RIGHT, selectedTimezoneLabel());
-}
-
-
-
-void updateWeatherSetupButtonLabel()
-{
-    if (!ui_weather_setup_value_label) {
-        return;
-    }
-
-    lv_label_set_text(ui_weather_setup_value_label, "Web UI " LV_SYMBOL_RIGHT);
-}
-
 void getScreensaverClockTime(int &hour, int &minute, int &second)
 {
     const time_t now = time(nullptr);
@@ -98,151 +75,11 @@ void getScreensaverClockTime(int &hour, int &minute, int &second)
     second = static_cast<int>(total_seconds % 60U);
 }
 
-void updateTimezoneStatusLabel()
-{
-    if (!ui_timezone_status_label) {
-        return;
-    }
-
-    char time_buffer[16] = {};
-    char status_buffer[64] = {};
-    const time_t now = time(nullptr);
-
-    if (now >= kValidClockEpoch) {
-        struct tm timeinfo = {};
-        localtime_r(&now, &timeinfo);
-        strftime(time_buffer, sizeof(time_buffer), "%H:%M", &timeinfo);
-        snprintf(status_buffer, sizeof(status_buffer), "%s | %s", selectedTimezoneLabel(), time_buffer);
-    } else if (WiFi.status() == WL_CONNECTED) {
-        snprintf(status_buffer, sizeof(status_buffer), "%s | Syncing...", selectedTimezoneLabel());
-    } else {
-        snprintf(status_buffer, sizeof(status_buffer), "%s | Offline", selectedTimezoneLabel());
-    }
-
-    lv_label_set_text(ui_timezone_status_label, status_buffer);
-}
-
-void updateWeatherSetupModalContent()
-{
-    if (!ui_weather_setup_modal_text) {
-        return;
-    }
-
-    const String station_url = weatherConfigStationUrl();
-    const String direct_url = adminDirectUrl();
-    const String ap_url = weatherConfigApUrl();
-    String body;
-    body.reserve(320);
-    body += "Open the admin web UI in your browser to change\n";
-    body += "device, display, time and weather settings.";
-    body += "\n\n";
-
-    if (station_url.length() > 0) {
-        body += "Primary URL\n";
-        body += station_url;
-        body += "\n\n";
-    }
-
-    if (direct_url.length() > 0) {
-        body += "Alternative URL\n";
-        body += direct_url;
-        body += "\n\n";
-    }
-
-    if (ap_url.length() > 0) {
-        body += "Setup Portal\n";
-        body += ap_url;
-        body += "\n\n";
-    }
-
-    if (station_url.length() == 0 && direct_url.length() == 0 && ap_url.length() == 0) {
-        body += "Connect Wi-Fi or enter setup mode first.";
-    } else {
-        body += "Use the Weather section in the admin UI to update\n";
-        body += "the clock weather monogram.";
-    }
-
-    lv_label_set_text(ui_weather_setup_modal_text, body.c_str());
-}
-
-void updateMasterClock(bool force)
-{
-    if (!ui_master_clock_button || !master_clock_face || !master_hour_hand || !master_minute_hand || !master_second_hand) {
-        return;
-    }
-
-    if (lv_obj_has_flag(ui_master_clock_button, LV_OBJ_FLAG_HIDDEN)) {
-        return;
-    }
-
-    if (!isMasterClockTileActive()) {
-        return;
-    }
-
-    static int last_second = -1;
-
-    int hour = 0;
-    int minute = 0;
-    int second = 0;
-    getScreensaverClockTime(hour, minute, second);
-
-    if (!force && second == last_second) {
-        return;
-    }
-    last_second = second;
-
-    const lv_coord_t face_size = lv_obj_get_width(master_clock_face);
-    const lv_coord_t cx = face_size / 2;
-    const lv_coord_t cy = face_size / 2;
-    const lv_coord_t hour_length = (face_size * 26) / 100;
-    const lv_coord_t minute_length = (face_size * 38) / 100;
-    const lv_coord_t second_length = (face_size * 42) / 100;
-    const lv_coord_t hour_tail = (face_size * 4) / 100;
-    const lv_coord_t minute_tail = (face_size * 5) / 100;
-    const lv_coord_t second_tail = (face_size * 7) / 100;
-
-    const float hour_angle = ((hour % 12) + (minute / 60.0f)) * 30.0f - 90.0f;
-    const float minute_angle = (minute + (second / 60.0f)) * 6.0f - 90.0f;
-    const float second_angle = second * 6.0f - 90.0f;
-
-    setClockHandPoints(master_hour_points, hour_angle, cx, cy, hour_length, hour_tail);
-    setClockHandPoints(master_minute_points, minute_angle, cx, cy, minute_length, minute_tail);
-    setClockHandPoints(master_second_points, second_angle, cx, cy, second_length, second_tail);
-
-    lv_line_set_points(master_hour_hand, master_hour_points, 2);
-    lv_line_set_points(master_minute_hand, master_minute_points, 2);
-    lv_line_set_points(master_second_hand, master_second_points, 2);
-
-    if (!master_weather_group || !master_weather_temp_label) {
-        return;
-    }
-
-    if (!shouldShowClockWeather()) {
-        lv_obj_add_flag(master_weather_group, LV_OBJ_FLAG_HIDDEN);
-        return;
-    }
-
-    setMasterClockWeatherGlyph(glyphForWeatherCode(weather_code, weather_is_day));
-    lv_label_set_text_fmt(master_weather_temp_label, "%d°", weather_temperature_c);
-
-    const float hour_angle_rad = hour_angle * static_cast<float>(PI) / 180.0f;
-    const bool hour_hand_in_top_half = sinf(hour_angle_rad) < 0.0f;
-    const lv_coord_t radial_midpoint_offset = lv_obj_get_height(master_clock_face) / 4;
-
-    lv_obj_clear_flag(master_weather_group, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_align(
-        master_weather_group,
-        LV_ALIGN_CENTER,
-        0,
-        hour_hand_in_top_half ? radial_midpoint_offset : -radial_midpoint_offset);
-}
-
 void applyTimezoneSetting(bool request_sync)
 {
     setenv("TZ", selectedTimezoneRule(), 1);
     tzset();
 
-    updateTimezoneButtonLabel();
     weather_refresh_pending = true;
     weather_last_request_ms = 0;
 
@@ -254,52 +91,6 @@ void applyTimezoneSetting(bool request_sync)
         configTzTime(selectedTimezoneRule(), "pool.ntp.org", "time.nist.gov");
         timezone_sync_pending = false;
     }
-
-    updateTimezoneStatusLabel();
-}
-
-void openTimezoneModal()
-{
-    if (!ui_timezone_modal || !ui_timezone_roller) {
-        return;
-    }
-
-    closeWeatherSetupModal();
-    lv_roller_set_selected(ui_timezone_roller, static_cast<uint16_t>(timezone_index), LV_ANIM_OFF);
-    lv_obj_move_foreground(ui_timezone_modal);
-    lv_obj_clear_flag(ui_timezone_modal, LV_OBJ_FLAG_HIDDEN);
-    lv_disp_trig_activity(nullptr);
-}
-
-void closeTimezoneModal()
-{
-    if (!ui_timezone_modal) {
-        return;
-    }
-
-    lv_obj_add_flag(ui_timezone_modal, LV_OBJ_FLAG_HIDDEN);
-}
-
-void openWeatherSetupModal()
-{
-    if (!ui_weather_setup_modal) {
-        return;
-    }
-
-    closeTimezoneModal();
-    updateWeatherSetupModalContent();
-    lv_obj_move_foreground(ui_weather_setup_modal);
-    lv_obj_clear_flag(ui_weather_setup_modal, LV_OBJ_FLAG_HIDDEN);
-    lv_disp_trig_activity(nullptr);
-}
-
-void closeWeatherSetupModal()
-{
-    if (!ui_weather_setup_modal) {
-        return;
-    }
-
-    lv_obj_add_flag(ui_weather_setup_modal, LV_OBJ_FLAG_HIDDEN);
 }
 
 void ensureTimeIsConfigured()
@@ -313,9 +104,6 @@ void ensureTimeIsConfigured()
     }
 
     last_wifi_status = wifi_status;
-    updateTimezoneStatusLabel();
-    updateWeatherSetupButtonLabel();
-    updateWeatherSetupModalContent();
     updateSettingsWebLinksLabel();
 }
 
@@ -479,8 +267,6 @@ void updateWiFiSymbol()
     } else {
         setWifiSetupInfoVisible(false, false);
     }
-    updateWeatherSetupButtonLabel();
-    updateWeatherSetupModalContent();
 }
 
 void updateLVGLState(uint8_t id, bool state)
@@ -537,54 +323,9 @@ void applyNewColor(lv_color_t new_color)
         lv_obj_set_style_bg_color(ui_brightness_slider, active_switch_color, LV_PART_INDICATOR);
     }
 
-    if (ui_timezone_value_label) {
-        lv_obj_set_style_text_color(ui_timezone_value_label, active_switch_color, 0);
-    }
-    if (ui_timezone_roller) {
-        lv_obj_set_style_bg_color(ui_timezone_roller, active_switch_color, LV_PART_SELECTED);
-        lv_obj_set_style_border_color(ui_timezone_roller, active_switch_color, LV_PART_SELECTED);
-    }
-    if (ui_timezone_done_button) {
-        lv_obj_set_style_bg_color(ui_timezone_done_button, active_switch_color, 0);
-    }
-    if (ui_weather_setup_value_label) {
-        lv_obj_set_style_text_color(ui_weather_setup_value_label, active_switch_color, 0);
-    }
-    if (ui_weather_setup_done_button) {
-        lv_obj_set_style_bg_color(ui_weather_setup_done_button, active_switch_color, 0);
-    }
-
     applyClockAccentColor(active_switch_color);
     updateMasterClockAppearance();
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void scheduleReboot(uint32_t delay_ms)
 {
@@ -604,16 +345,14 @@ void processScheduledReboot()
     }
 }
 
-
-
-
-
 void setup()
 {
     Serial.begin(115200);
     Serial.printf("HOMEsmthng booting on %s\n", boardProfile().name);
 
     loadSettingsFromNVS();
+    initHomeAssistantService();
+    loadHomeAssistantSettingsFromNVS();
     loadOrCreatePairingCode();
     loadOrCreateBridgeSuffix();
     loadOrCreateDeviceConfig();
@@ -643,6 +382,7 @@ void setup()
         homespan_started = true;
 
         startWeatherConfigServer();
+        startHomeAssistantPollingTask();
 
         new SpanAccessory();
         new Service::AccessoryInformation();
@@ -669,7 +409,6 @@ void setup()
 
     delay(100);
     updateWiFiSymbol();
-    updateTimezoneStatusLabel();
     applyPixelShiftOffset(0, 0);
     safeSetBrightness(currentBrightnessTarget());
     logWeatherConfigUrls();
@@ -690,6 +429,13 @@ void loop()
         provisioning_server.handleClient();
     }
 
+    static uint32_t lastHaRevision = 0;
+    const uint32_t haRevision = getHomeAssistantRevision();
+    if (haRevision != lastHaRevision) {
+        lastHaRevision = haRevision;
+        refreshAllClockFaces(true);
+    }
+
     static unsigned long lastUpdate = 0;
     if (millis() - lastUpdate > 1000) {
         lastUpdate = millis();
@@ -700,9 +446,6 @@ void loop()
             if (isMasterClockTileActive()) {
                 updateMasterClock(false);
             }
-        } else {
-            updateWeatherSetupButtonLabel();
-            updateWeatherSetupModalContent();
         }
         logWeatherConfigUrls();
     }

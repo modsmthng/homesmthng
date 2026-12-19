@@ -50,16 +50,6 @@ const char *const kTimezoneRules[kNumTimezones] = {
     "JST-9",
     "AEST-10AEDT,M10.1.0/2,M4.1.0/3",
 };
-const char kTimezoneDropdownOptions[] =
-    "UTC\n"
-    "Berlin\n"
-    "London\n"
-    "New York\n"
-    "Chicago\n"
-    "Denver\n"
-    "Los Angeles\n"
-    "Tokyo\n"
-    "Sydney";
 
 const WeatherLocation kWeatherLocations[kNumTimezones] = {
     {51.4779f, 0.0015f},
@@ -91,8 +81,6 @@ lv_obj_t *tileSecond = nullptr;
 lv_obj_t *tileMaster = nullptr;
 lv_obj_t *tileMasterClock = nullptr;
 lv_obj_t *tileSett = nullptr;
-lv_obj_t *tileDisplayCare = nullptr;
-lv_obj_t *tileCode = nullptr;
 lv_obj_t *ui_switch_buttons[kNumUiSwitches] = {};
 lv_obj_t *ui_big_button = nullptr;
 lv_obj_t *ui_master_clock_button = nullptr;
@@ -103,54 +91,8 @@ lv_obj_t *ui_brightness_slider = nullptr;
 lv_obj_t *ui_battery_status_label = nullptr;
 lv_obj_t *ui_wifi_setup_msg = nullptr;
 lv_obj_t *ui_bl_toggle = nullptr;
-lv_obj_t *ui_pixel_shift_toggle = nullptr;
-lv_obj_t *ui_clock_button_toggle = nullptr;
-lv_obj_t *ui_timezone_button = nullptr;
-lv_obj_t *ui_timezone_value_label = nullptr;
-lv_obj_t *ui_timezone_status_label = nullptr;
-lv_obj_t *ui_timezone_modal = nullptr;
-lv_obj_t *ui_timezone_roller = nullptr;
-lv_obj_t *ui_timezone_done_button = nullptr;
-lv_obj_t *ui_weather_setup_button = nullptr;
-lv_obj_t *ui_weather_setup_value_label = nullptr;
-lv_obj_t *ui_weather_setup_modal = nullptr;
-lv_obj_t *ui_weather_setup_modal_text = nullptr;
-lv_obj_t *ui_weather_setup_done_button = nullptr;
 lv_obj_t *screensaver_overlay = nullptr;
 lv_obj_t *screensaver_clock_layer = nullptr;
-lv_obj_t *screensaver_clock_face = nullptr;
-lv_obj_t *screensaver_hour_hand = nullptr;
-lv_obj_t *screensaver_minute_hand = nullptr;
-lv_obj_t *screensaver_second_hand = nullptr;
-lv_obj_t *screensaver_center_dot = nullptr;
-lv_obj_t *screensaver_weather_group = nullptr;
-lv_obj_t *screensaver_weather_icon = nullptr;
-lv_obj_t *screensaver_weather_temp_label = nullptr;
-lv_obj_t *screensaver_weather_sun_core = nullptr;
-lv_obj_t *screensaver_weather_sun_rays[8] = {};
-lv_obj_t *screensaver_weather_cloud_parts[4] = {};
-lv_obj_t *screensaver_weather_rain_lines[3] = {};
-lv_obj_t *master_clock_face = nullptr;
-lv_obj_t *master_hour_hand = nullptr;
-lv_obj_t *master_minute_hand = nullptr;
-lv_obj_t *master_second_hand = nullptr;
-lv_obj_t *master_center_dot = nullptr;
-lv_obj_t *master_weather_group = nullptr;
-lv_obj_t *master_weather_icon = nullptr;
-lv_obj_t *master_weather_temp_label = nullptr;
-lv_obj_t *master_weather_sun_core = nullptr;
-lv_obj_t *master_weather_sun_rays[8] = {};
-lv_obj_t *master_weather_cloud_parts[4] = {};
-lv_obj_t *master_weather_rain_lines[3] = {};
-
-lv_point_t screensaver_hour_points[2] = {};
-lv_point_t screensaver_minute_points[2] = {};
-lv_point_t screensaver_second_points[2] = {};
-lv_point_t screensaver_weather_sun_ray_points[8][2] = {};
-lv_point_t master_hour_points[2] = {};
-lv_point_t master_minute_points[2] = {};
-lv_point_t master_second_points[2] = {};
-lv_point_t master_weather_sun_ray_points[8][2] = {};
 
 WebServer weather_config_server(kAdminWebPort);
 WebServer provisioning_server(kProvisioningPort);
@@ -200,7 +142,6 @@ uint32_t active_switch_color_hex = kDefaultColorHex;
 lv_color_t active_switch_color = lv_color_hex(active_switch_color_hex);
 
 uint8_t switch_button_ids[kNumUiSwitches] = {};
-uint8_t color_button_ids[kNumColors] = {};
 
 DisplayBackend &displayBackend()
 {

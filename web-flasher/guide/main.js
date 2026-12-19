@@ -157,8 +157,18 @@ function renderHardwareTable() {
       const copy = document.createElement("p");
       copy.textContent = cellValue.text;
       cell.append(copy);
-      if (cellValue.action) {
-        cell.append(createExternalLink(cellValue.action));
+      const actions = Array.isArray(cellValue.actions)
+        ? cellValue.actions
+        : cellValue.action
+          ? [cellValue.action]
+          : [];
+      if (actions.length > 0) {
+        const links = document.createElement("div");
+        links.className = "cell-links";
+        for (const action of actions) {
+          links.append(createExternalLink(action));
+        }
+        cell.append(links);
       }
       tableRow.append(cell);
     }

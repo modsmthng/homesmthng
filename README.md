@@ -17,6 +17,7 @@ Demo video: https://youtu.be/96I17sV4fLk?si=4SN58w6wTHuDt7Tn
 - Board-specific display and touch backends selected at build time
 - Shared `466x466` UI canvas across targets
 - Display care features such as pixel shift, configurable standby (off, dim, or clock), and timezone selection
+- Optional weather and Home Assistant sensor readouts on both the Clock Button screen and standby Clock Saver (up to 3 entities, simultaneous display with weather, and an optional outer 0–100% progress ring)
 
 ## Supported Boards
 
@@ -72,7 +73,7 @@ The latest published release can be installed from
 [modsmthng.github.io/homesmthng](https://modsmthng.github.io/homesmthng/) using
 desktop Chrome or Edge and a USB data cable.
 
-- **Update** keeps Wi-Fi credentials, HomeKit pairing, and display settings.
+- **Update** keeps Wi-Fi credentials, HomeKit pairing, Home Assistant configuration, and display settings.
 - **Install / Reinstall** erases the complete flash before installing HOMEsmthng.
 
 The display model must be selected manually because all supported boards use an
@@ -86,14 +87,35 @@ without deploying the site.
 
 Legal and privacy pages are intentionally not stored in this public repository.
 
+## Home Assistant Clock Sensors
+
+Both the **Clock Button** screen and the standby **Clock Saver** can display up to three live Home Assistant sensors simultaneously alongside the weather monogram — for example, solar/PV power, house/grid feed-in, and battery state of charge (SOC).
+
+### Setup
+
+1. In Home Assistant, open **Profile → Security → Long-Lived Access Tokens** and create a token for HOMEsmthng.
+2. Open the device's local Admin Web UI (Port `8080`, URL shown on the **Settings** screen) and expand **Home Assistant**.
+3. Enable **Home Assistant on clock views** and select whether to show values on the **Clock Button screen**, the **standby Clock Saver**, or both.
+4. Enter your **Home Assistant URL** (for example `http://homeassistant.local:8123` or your local IP), paste the **Long-Lived Access Token**, and choose a refresh interval (`5–3600` seconds, default `15`).
+5. Configure up to 3 sensor slots with their Home Assistant **Entity ID**, an **Icon** (`Sun / Solar`, `Bolt / Power`, `Home / Grid`, `Battery / SOC`, `Arrow / Feed-in`, `Power`, or `None`), and an optional **Unit override** (defaults to Home Assistant's `unit_of_measurement`):
+   - **Slot 1 & Slot 2:** shown side by side on the first row (e.g. solar power and grid feed-in).
+   - **Slot 3:** shown on the second row, with an optional toggle **Show Slot 3 as outer progress ring (0–100%)** for percentage sensors such as battery SOC.
+6. Click **Save & test connection** to verify the live values immediately.
+
+### How It Works
+
+- All configured entities and units are fetched in a single `POST /api/template` request (HTTP or HTTPS) from a background FreeRTOS task on Core 0, keeping touch input and clock hand updates smooth on Core 1.
+- When both Weather and Home Assistant are active, Weather sits in the upper half of the dial and Home Assistant values sit in the lower half; when only one is active, it dynamically avoids the hour hand.
+- Configuration and credentials are stored in a dedicated NVS namespace (`ha_cfg`) and preserved across firmware updates.
+
 ## Project Layout
 
 - `platformio.ini`: shared build configuration and the three supported board environments
 - `src/main.cpp`: high-level firmware orchestration and the HomeSpan/LVGL callback graph
 - `src/core/`: shared application state, settings persistence, utilities, and board profiles
-- `src/display/`: LVGL UI setup, standby/clock behavior, and board-specific display and touch backends
+- `src/display/`: LVGL UI setup, shared `ClockFaceUi` clock/complication renderer, standby behavior, and board-specific display and touch backends
 - `src/hardware/`: hardware services such as battery and charging telemetry
-- `src/services/`: weather handling, provisioning, and the local web administration UI
+- `src/services/`: weather handling, Home Assistant REST polling (`home_assistant.cpp`), provisioning, and the local web administration UI
 - `include/`: public headers for the firmware modules plus the LVGL configuration
 - `boards/`: local PlatformIO board definitions
 - `web-flasher/`: static browser installer, firmware manifest validation, and automated tests
