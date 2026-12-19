@@ -32,7 +32,7 @@ The UI is normalized to a shared `466x466` canvas. On the T-RGB this leaves a `7
 ## Toolchain
 
 - IDE: VS Code with the PlatformIO extension
-- Platform: `https://github.com/pioarduino/platform-espressif32/releases/download/stable/platform-espressif32.zip`
+- Platform: `https://github.com/pioarduino/platform-espressif32/releases/download/55.03.37/platform-espressif32.zip` (Arduino-ESP32 `3.3.7` / ESP-IDF `5.5`, pinned for HomeSpan 2.1.x compatibility)
 - Framework: Arduino
 
 ## Quick Start
