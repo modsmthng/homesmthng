@@ -585,7 +585,9 @@ String renderAdminPage(
                 const unsigned long age_sec = (millis() - ha_snap.last_success_ms) / 1000UL;
                 page += F(" (updated ");
                 page += String(age_sec);
-                page += F("s ago)");
+                page += F("s ago &middot; ");
+                page += String(ha_snap.total_success_count);
+                page += F(" ok)");
             }
         } else if (ha_snap.last_attempt_ms == 0) {
             page += F("Waiting for first poll...");
@@ -593,8 +595,20 @@ String renderAdminPage(
             page += F("<span style=\"color:var(--error-text)\">");
             page += htmlEscape(ha_snap.last_error.length() > 0 ? ha_snap.last_error : String("Connection error"));
             page += F("</span>");
+            const unsigned long attempt_age = (millis() - ha_snap.last_attempt_ms) / 1000UL;
+            page += F(" (");
+            page += String(ha_snap.consecutive_failures);
+            page += F(" failed &middot; ");
+            page += String(attempt_age);
+            page += F("s ago)");
         }
         page += F("</span>");
+
+        if (ha_snap.resolved_ip.length() > 0) {
+            page += F("<strong>Resolved IP</strong><span class=\"mono\">");
+            page += htmlEscape(ha_snap.resolved_ip);
+            page += F("</span>");
+        }
 
         if (ha_snap.has_any_valid) {
             page += F("<strong>Live values</strong><span class=\"mono\">");

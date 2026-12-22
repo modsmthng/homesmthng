@@ -56,8 +56,11 @@ struct HaSnapshot {
     bool has_any_valid = false;
     bool last_fetch_ok = false;
     uint32_t revision = 0;
+    uint32_t consecutive_failures = 0;
+    uint32_t total_success_count = 0;
     unsigned long last_success_ms = 0;
     unsigned long last_attempt_ms = 0;
+    String resolved_ip;
     String last_error;
     HaSlotValue slots[kHaSlotCount];
 };
